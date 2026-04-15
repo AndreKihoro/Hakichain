@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HakiChain — Kenya Unified Dashboard</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg: #121212;
+      --surface: #1e1e1e;
+      --surface-strong: #222;
+      --accent: #00ff00;
+      --accent-2: #28a745;
+      --text: #e0e0e0;
+      --border: #333;
+      --muted: #9aa5b1;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Poppins', sans-serif; background: var(--bg); color: var(--text); }
+    a { color: inherit; text-decoration: none; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; padding: 16px 24px; background: #10320f; position: sticky; top: 0; z-index: 10; border-bottom: 1px solid rgba(255,255,255,0.05); }
+    .logo { font-size: 1.5rem; font-weight: 700; }
+    .tag { font-weight: 400; font-size: 0.9rem; color: var(--muted); margin-left: 8px; }
+    .nav { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+    .nav a { padding: 8px 12px; border-radius: 6px; background: rgba(255,255,255,0.04); transition: background .2s ease; }
+    .nav a:hover { background: rgba(0,255,0,0.14); }
+    .page-wrapper { width: min(1200px, 100%); margin: 0 auto; padding: 24px; }
+    .hero { position: relative; display: grid; gap: 20px; padding: 60px 24px; border-radius: 20px; background: linear-gradient(180deg, rgba(0,0,0,.7), rgba(0,0,0,.95)), #000; color: white; text-align: center; overflow: hidden; }
+    .hero-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; }
+    .hero h1 { font-size: clamp(2.5rem, 4vw, 4rem); margin: 0; }
+    .hero p { max-width: 850px; margin: 0 auto; line-height: 1.75; color: #d7d7d7; }
+    .hero .hero-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+    .hero .btn { display: inline-flex; align-items: center; justify-content: center; padding: 12px 22px; border-radius: 999px; font-weight: 700; transition: transform .2s ease, background .2s ease; }
+    .hero .btn:hover { transform: translateY(-2px); }
+    .btn-success { background: var(--accent-2); color: #fff; }
+    .btn-info { background: #007bff; color: #fff; }
+    section { margin-top: 48px; }
+    section h2 { margin-bottom: 20px; color: var(--accent); font-size: 1.9rem; }
+    .kpi-grid, .market-grid, .stats-grid, .flex-wrap { display: grid; gap: 18px; }
+    .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+    .market-grid { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+    .stats-grid { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+    .card, .stat-card, .project-card, .ticker, .news-card, .tab-content, .report-box, .chart-box, .price-board .grid div { background: var(--surface); border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; padding: 18px; }
+    .card strong, .stat-card strong { display: block; margin-top: 8px; font-size: 1.5rem; }
+    .project-card { border-left: 4px solid var(--accent-2); }
+    .news-card { display: flex; flex-direction: column; gap: 10px; }
+    .news-card .date { color: var(--muted); font-size: .95rem; }
+    .ticker { overflow: hidden; white-space: nowrap; min-height: 48px; align-items: center; display: flex; gap: 30px; }
+    .ticker span { display: inline-block; animation: scroll 25s linear infinite; }
+    @keyframes scroll { 0% { transform: translateX(100%); } 100% { transform: translateX(-100%); } }
+    .progress-track { width: 100%; height: 18px; background: #182118; border-radius: 10px; overflow: hidden; }
+    .progress-fill { height: 100%; width: 0; background: var(--accent-2); transition: width .9s ease; }
+    .price-board .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 16px; }
+    .price-board .grid div { border-left: 4px solid var(--accent-2); }
+    .chart-box { min-height: 280px; }
+    .chart-row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; }
+    .chart-row canvas { width: 100%; height: 100%; }
+    input[type=file], input[type=text], select, textarea { width: 100%; border-radius: 12px; border: 1px solid var(--border); background: #181818; color: var(--text); padding: 12px; font: inherit; }
+    textarea { min-height: 120px; resize: vertical; }
+    .controls { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-bottom: 20px; }
+    .report-box { display: grid; gap: 12px; }
+    .report-box button { width: fit-content; padding: 12px 22px; border: none; background: var(--accent); color: black; font-weight: 700; border-radius: 999px; cursor: pointer; }
+    .report-list { display: grid; gap: 12px; margin-top: 16px; max-height: 280px; overflow-y: auto; }
+    .report-list div { border-left: 4px solid #ff9800; }
+    .alerts { padding: 18px; border-radius: 16px; background: #b71c1c; color: white; margin-top: 20px; }
+    .map-container { width: 100%; min-height: 420px; border-radius: 18px; overflow: hidden; border: 1px solid rgba(255,255,255,0.08); }
+    .disease-card { display: flex; align-items: center; gap: 14px; border-left: 4px solid #1b5e20; }
+    .disease-card img { width: 60px; height: 60px; border-radius: 12px; object-fit: cover; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+    .tab-btn { border: none; background: #181818; color: var(--text); padding: 12px 18px; border-radius: 999px; cursor: pointer; transition: background .2s ease; }
+    .tab-btn.active { background: var(--accent-2); color: #000; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+    .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; }
+    .spotlight { display: grid; gap: 16px; margin-top: 20px; }
+    .spotlight img { width: 100%; border-radius: 16px; object-fit: cover; max-height: 220px; }
+    .spotlight-text { display: grid; gap: 10px; }
+    .spotlight-text h4 { margin: 0; }
+    .spotlight-text p { margin: 0; color: var(--muted); }
+    .spotlight-text .date { color: var(--muted); font-size: .9rem; }
+    @media (max-width: 900px) { .chart-row { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">HakiChain <span class="tag">Kenya Unified Dashboard</span></div>
+    <nav class="nav">
+      <a href="#dashboard">Dashboard</a>
+      <a href="#economy">Economy</a>
+      <a href="#health">Health</a>
+      <a href="#politics">Politics</a>
+      <a href="#corruption">Corruption</a>
+    </nav>
+  </header>
+
+  <main class="page-wrapper">
+    <section class="hero">
+      <video autoplay muted loop playsinline class="hero-video">
+        <source src="154252-807166941_medium.mp4" type="video/mp4">
+      </video>
+      <h1>HakiChain: Kenya Analytics in One Place</h1>
+      <p>Track public spending, market prices, health intelligence, politics, and transparency data from a single unified dashboard.</p>
+      <div class="hero-btns">
+        <a class="btn btn-success" href="#dashboard">View Dashboard</a>
+        <a class="btn btn-info" href="#economy">View Economy</a>
+      </div>
+    </section>
+
+    <section id="dashboard">
+      <h2>National Dashboard</h2>
+      <div class="kpi-grid">
+        <div class="stat-card">Total Budget<strong id="total-budget"></strong></div>
+        <div class="stat-card">Total Spent<strong id="total-spent"></strong></div>
+        <div class="stat-card">Active Projects<strong id="active-projects"></strong></div>
+        <div class="stat-card">Donations<strong id="donation-counter"></strong></div>
+      </div>
+
+      <div class="card">
+        <div id="budget-bar-label"></div>
+        <div class="progress-track"><div id="budget-bar" class="progress-fill"></div></div>
+      </div>
+
+      <div class="card">
+        <h3>Breaking News</h3>
+        <div id="news-ticker" class="ticker"></div>
+      </div>
+
+      <div class="card">
+        <h3>Government Projects</h3>
+        <div id="projects-container" class="project-card"></div>
+      </div>
+    </section>
+
+    <section id="economy">
+      <h2>Economy & Market Intelligence</h2>
+      <div class="market-grid">
+        <div class="card">USD/KES<strong id="econ-usd"></strong></div>
+        <div class="card">Inflation<strong id="econ-inflation"></strong></div>
+        <div class="card">Fuel (Petrol)<strong id="econ-fuel"></strong></div>
+        <div class="card">Maize (90kg)<strong id="econ-maize"></strong></div>
+      </div>
+      <div class="price-board card">
+        <h3>Market Basket Prices</h3>
+        <div class="grid">
+          <div>Milk (1L): <strong id="econ-milk"></strong></div>
+          <div>Bread: <strong id="econ-bread"></strong></div>
+          <div>Eggs (tray): <strong id="econ-eggs"></strong></div>
+          <div>Cooking Oil: <strong id="econ-oil"></strong></div>
+          <div>Rice (2kg): <strong id="econ-rice"></strong></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Upload Market Data (CSV)</h3>
+        <input type="file" id="csvFile" accept=".csv">
+      </div>
+      <div class="chart-row">
+        <div class="chart-box card"><h3>USD to KES Exchange</h3><canvas id="usdChart"></canvas></div>
+        <div class="chart-box card"><h3>Commodity Prices</h3><canvas id="commodityChart"></canvas></div>
+      </div>
+      <div class="card">
+        <h3>Kenya Market & Government Updates</h3>
+        <div id="news-feed"></div>
+        <div class="spotlight">
+          <img src="download (10).jpg" alt="President Ruto">
+          <div class="spotlight-text">
+            <h4>President Ruto Speaks on Economy</h4>
+            <p id="spotlight-text">President Ruto addressed Parliament today, outlining strategies to boost Kenya's tourism, agriculture, and trade sectors for stronger economic growth.</p>
+            <span id="spotlight-date" class="date">Feb 16, 2026</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="health">
+      <h2>Health & NHIS Intelligence</h2>
+      <div class="stats-row">
+        <div class="stat-card">Hospitals<strong id="health-totalHospitals"></strong></div>
+        <div class="stat-card">Doctors Available<strong id="health-totalDoctors"></strong></div>
+        <div class="stat-card">Diseases Tracked<strong id="health-totalDiseases"></strong></div>
+        <div class="stat-card">Vaccination Centers<strong id="health-totalVaccines"></strong></div>
+      </div>
+      <div class="card map-container" id="health-map"></div>
+      <div class="card">
+        <h3>Diseases Overview</h3>
+        <div class="controls">
+          <input type="text" id="health-searchDisease" placeholder="Search disease...">
+          <select id="health-organFilter"><option value="">All Organs</option><option value="respiratory">Respiratory</option><option value="immune">Immune</option><option value="various">Various</option></select>
+          <select id="health-severityFilter"><option value="">All Severities</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select>
+        </div>
+        <div id="health-diseaseList"></div>
+      </div>
+      <div class="card">
+        <h3>Vaccination Campaigns</h3>
+        <div class="flex-wrap">
+          <div class="project-card"><h4>Polio Vaccination</h4><p>Ongoing in Nairobi & Mombasa counties. Target: children under 5 years.</p></div>
+          <div class="project-card"><h4>COVID-19 Booster Shots</h4><p>Available in all counties. Walk-in vaccination supported at major hospitals.</p></div>
+          <div class="project-card"><h4>Influenza Vaccination</h4><p>Seasonal drive for high-risk groups. Check local clinics for schedules.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="politics">
+      <h2>Politics & Civic Data</h2>
+      <div class="stats-row">
+        <div class="stat-card">Registered Voters<strong id="politics-totalVoters"></strong></div>
+        <div class="stat-card">Votes Cast<strong id="politics-totalVotes"></strong></div>
+        <div class="stat-card">Parties Participating<strong id="politics-totalParties"></strong></div>
+      </div>
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="parties">Parties</button>
+        <button class="tab-btn" data-tab="votes">Voting Stats</button>
+        <button class="tab-btn" data-tab="news">News</button>
+        <button class="tab-btn" data-tab="activists">Activists</button>
+      </div>
+      <div id="parties" class="tab-content active"></div>
+      <div id="votes" class="tab-content"></div>
+      <div id="news" class="tab-content"></div>
+      <div id="activists" class="tab-content"></div>
+    </section>
+
+    <section id="corruption">
+      <h2>Corruption Reporting</h2>
+      <div class="report-box card">
+        <textarea id="reportMsg" placeholder="Report corruption, misuse of funds, or service issues..."></textarea>
+        <button id="submitReport">Submit Report</button>
+      </div>
+      <div id="report-list" class="report-list"></div>
+      <div class="alerts">⚠️ Health Alert: COVID-19 cases rising in Nairobi. Vaccination advised.</div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script>
+    // Dashboard data
+    document.getElementById('total-budget').textContent = 'KSh 150,000,000';
+    document.getElementById('total-spent').textContent = 'KSh 75,000,000';
+    document.getElementById('active-projects').textContent = '45';
+    document.getElementById('donation-counter').textContent = 'KSh 12,450,000';
+    document.getElementById('budget-bar').style.width = '50%';
+    document.getElementById('budget-bar-label').textContent = 'Budget Utilization: 50%';
+
+    const dashboardNews = [
+      'NHIS reports malaria cases rising in Kisumu County.',
+      'Moi Teaching Hospital introduces new pediatric wing.',
+      'Government launches anti-corruption initiative in Nairobi.',
+      'Kenya elections: Voter turnout expected to rise to 85%.',
+      'NHIS Kenya provides free vaccination camps in rural areas.'
+    ];
+    const ticker = document.getElementById('news-ticker');
+    dashboardNews.forEach(text => { const span = document.createElement('span'); span.textContent = text; ticker.appendChild(span); });
+
+    const projects = [
+      { title:'Mombasa County Health Upgrade', desc:'Building new ICU wards and labs.' },
+      { title:'Nairobi Road Expansion', desc:'Improving infrastructure for Nairobi city.' },
+      { title:'Education Digitalization', desc:'Equipping schools with computers and internet.' },
+      { title:'Solar Power Initiative', desc:'Rural electrification through solar energy.' },
+      { title:'Water Access Program', desc:'Providing clean water in arid regions.' }
+    ];
+    const projectsContainer = document.getElementById('projects-container');
+    projects.forEach(p => {
+      const div = document.createElement('div');
+      div.className = 'project-card';
+      div.innerHTML = `<h4>${p.title}</h4><p>${p.desc}</p>`;
+      projectsContainer.appendChild(div);
+    });
+
+    // Corruption report
+    document.getElementById('submitReport').addEventListener('click', () => {
+      const msg = document.getElementById('reportMsg').value.trim();
+      if (!msg) return alert('Enter a report message.');
+      const entry = document.createElement('div');
+      entry.textContent = msg;
+      document.getElementById('report-list').prepend(entry);
+      document.getElementById('reportMsg').value = '';
+    });
+
+    // Economy section
+    let econData = {
+      usd: 150.2,
+      inflation: 6.8,
+      fuel: 211,
+      maize: 4200,
+      milk: 70,
+      bread: 60,
+      eggs: 420,
+      oil: 320,
+      rice: 280
+    };
+    const updateEconomyKpis = () => {
+      document.getElementById('econ-usd').textContent = econData.usd.toFixed(2);
+      document.getElementById('econ-inflation').textContent = econData.inflation.toFixed(2) + '%';
+      document.getElementById('econ-fuel').textContent = 'KSh ' + econData.fuel;
+      document.getElementById('econ-maize').textContent = 'KSh ' + econData.maize;
+      document.getElementById('econ-milk').textContent = 'KSh ' + econData.milk;
+      document.getElementById('econ-bread').textContent = 'KSh ' + econData.bread;
+      document.getElementById('econ-eggs').textContent = 'KSh ' + econData.eggs;
+      document.getElementById('econ-oil').textContent = 'KSh ' + econData.oil;
+      document.getElementById('econ-rice').textContent = 'KSh ' + econData.rice;
+    };
+    updateEconomyKpis();
+
+    const usdCtx = document.getElementById('usdChart').getContext('2d');
+    const usdChart = new Chart(usdCtx, {
+      type: 'line',
+      data: {
+        labels: ['Jan','Feb','Mar','Apr','May','Jun'],
+        datasets: [{ label:'USD/KES', data:[148,149,150,150.5,151, econData.usd], borderColor:'#00ff90', backgroundColor:'rgba(0,255,144,0.2)', tension:0.3, fill:true }]
+      },
+      options: { responsive:true, maintainAspectRatio:false }
+    });
+
+    const commodityCtx = document.getElementById('commodityChart').getContext('2d');
+    const commodityChart = new Chart(commodityCtx, {
+      type: 'bar',
+      data: {
+        labels:['Maize','Wheat','Rice','Sugar','Fuel'],
+        datasets:[{ label:'Price (KSh)', data:[4200,5100,280,7200,211], backgroundColor:['#ff9800','#28a745','#007bff','#9c27b0','#00bcd4'] }]
+      },
+      options: { responsive:true, maintainAspectRatio:false }
+    });
+
+    setInterval(() => {
+      econData.usd += (Math.random() - 0.4) * 0.3;
+      econData.inflation += (Math.random() - 0.5) * 0.05;
+      econData.fuel += Math.floor((Math.random() - 0.5) * 2);
+      econData.maize += Math.floor((Math.random() - 0.5) * 20);
+      econData.milk = 65 + Math.floor(Math.random() * 10);
+      econData.bread = 55 + Math.floor(Math.random() * 10);
+      econData.eggs = 400 + Math.floor(Math.random() * 30);
+      econData.oil = 300 + Math.floor(Math.random() * 20);
+      econData.rice = 260 + Math.floor(Math.random() * 20);
+      updateEconomyKpis();
+      usdChart.data.datasets[0].data.push(econData.usd.toFixed(2));
+      if (usdChart.data.datasets[0].data.length > 12) usdChart.data.datasets[0].data.shift();
+      usdChart.update();
+      commodityChart.data.datasets[0].data = [econData.maize, econData.milk, econData.bread, econData.eggs, econData.oil, econData.rice];
+      commodityChart.update();
+    }, 4000);
+
+    document.getElementById('csvFile').addEventListener('change', event => {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        const rows = e.target.result.split('\n').slice(1);
+        rows.forEach(row => {
+          const [item, value] = row.split(',');
+          if (!item || !value) return;
+          const key = item.trim().toLowerCase();
+          const parsed = parseFloat(value);
+          switch (key) {
+            case 'usd': econData.usd = parsed; break;
+            case 'maize': econData.maize = parsed; break;
+            case 'milk': econData.milk = parsed; break;
+            case 'bread': econData.bread = parsed; break;
+            case 'eggs': econData.eggs = parsed; break;
+            case 'oil': econData.oil = parsed; break;
+            case 'rice': econData.rice = parsed; break;
+          }
+        });
+        updateEconomyKpis();
+        usdChart.update();
+      };
+      reader.readAsText(file);
+    });
+
+    const newsFeed = document.getElementById('news-feed');
+    const marketNews = [
+      { text:'President announces new infrastructure funding for rural counties.', date:'Feb 16, 2026' },
+      { text:'CBK releases latest inflation report: 6.8% year-on-year.', date:'Feb 15, 2026' },
+      { text:'Tourism sector expected to grow 12% this quarter.', date:'Feb 14, 2026' },
+      { text:'Government launches digital payment initiative for local markets.', date:'Feb 12, 2026' },
+      { text:'NSE: Safaricom shares up 1.2% amid new mobile loan services.', date:'Feb 11, 2026' }
+    ];
+    function renderNews() {
+      newsFeed.innerHTML = '';
+      marketNews.slice().reverse().forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'news-card';
+        card.innerHTML = `<p>${item.text}</p><div class="date">${item.date}</div>`;
+        newsFeed.appendChild(card);
+      });
+    }
+    renderNews();
+    setInterval(() => {
+      marketNews.push({ text:'President addresses Parliament on economic growth and budget allocations.', date:new Date().toLocaleDateString() });
+      if (marketNews.length > 12) marketNews.shift();
+      renderNews();
+      const cycle = ['President Ruto launches new tourism recovery fund.', 'Ruto addresses Parliament on agriculture subsidy programs.', 'President Ruto emphasizes digital payments in local markets.'];
+      const index = Math.floor(Date.now() / 20000) % cycle.length;
+      document.getElementById('spotlight-text').textContent = cycle[index];
+      document.getElementById('spotlight-date').textContent = new Date().toLocaleDateString();
+    }, 20000);
+
+    // Health section
+    const healthHospitals = [
+      { name:'Kenyatta National Hospital', lat:-1.286389, lng:36.817223, doctors:120, beds:1000 },
+      { name:'Moi Teaching Hospital', lat:0.5141, lng:35.2696, doctors:90, beds:800 },
+      { name:'Kisumu County Hospital', lat:-0.0917, lng:34.7679, doctors:50, beds:500 },
+      { name:'Nairobi West Hospital', lat:-1.3032, lng:36.7312, doctors:30, beds:300 },
+      { name:'Mombasa Hospital', lat:-4.0435, lng:39.6682, doctors:40, beds:400 }
+    ];
+    document.getElementById('health-totalHospitals').textContent = healthHospitals.length;
+    document.getElementById('health-totalDoctors').textContent = healthHospitals.reduce((sum, hospital) => sum + hospital.doctors, 0);
+    document.getElementById('health-totalVaccines').textContent = '3';
+    const healthMap = L.map('health-map').setView([-1.286389, 36.817223], 6);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(healthMap);
+    healthHospitals.forEach(h => {
+      L.marker([h.lat, h.lng]).addTo(healthMap).bindPopup(`<strong>${h.name}</strong><br>Doctors: ${h.doctors}<br>Beds: ${h.beds}`);
+    });
+
+    const healthDiseases = [
+      { name:'Common Cold', organ:'respiratory', severity:'low', img:'https://via.placeholder.com/60?text=Cold' },
+      { name:'HIV/AIDS', organ:'immune', severity:'high', img:'https://via.placeholder.com/60?text=HIV' },
+      { name:'Malaria', organ:'various', severity:'medium', img:'https://via.placeholder.com/60?text=Malaria' },
+      { name:'Diabetes', organ:'various', severity:'high', img:'https://via.placeholder.com/60?text=Diabetes' },
+      { name:'Typhoid', organ:'various', severity:'medium', img:'https://via.placeholder.com/60?text=Typhoid' }
+    ];
+    const healthSearch = document.getElementById('health-searchDisease');
+    const healthOrgan = document.getElementById('health-organFilter');
+    const healthSeverity = document.getElementById('health-severityFilter');
+    const healthDiseaseList = document.getElementById('health-diseaseList');
+
+    function renderHealthDiseases() {
+      const query = healthSearch.value.toLowerCase();
+      const organ = healthOrgan.value;
+      const severity = healthSeverity.value;
+      const results = healthDiseases.filter(d => d.name.toLowerCase().includes(query) && (!organ || d.organ === organ) && (!severity || d.severity === severity));
+      healthDiseaseList.innerHTML = '';
+      if (!results.length) {
+        healthDiseaseList.innerHTML = '<div class="card">No diseases found.</div>';
+      }
+      results.forEach(d => {
+        const div = document.createElement('div');
+        div.className = 'disease-card';
+        div.innerHTML = `<img src="${d.img}" alt="${d.name}"><div><strong>${d.name}</strong><p>${d.organ} • Severity: ${d.severity}</p></div>`;
+        healthDiseaseList.appendChild(div);
+      });
+      document.getElementById('health-totalDiseases').textContent = results.length;
+    }
+    healthSearch.addEventListener('input', renderHealthDiseases);
+    healthOrgan.addEventListener('change', renderHealthDiseases);
+    healthSeverity.addEventListener('change', renderHealthDiseases);
+    renderHealthDiseases();
+
+    // Politics section
+    const politicsData = {
+      voters: 27_400_000,
+      votes: 19_250_000,
+      parties: 12,
+      partiesList: [
+        { name:'United Alliance', share:'36%', rankings: 'Leading coalition with Nairobi wins.' },
+        { name:'People First', share:'24%', rankings: 'Strong support in the Rift Valley.' },
+        { name:'Harmony Party', share:'18%', rankings: 'Growing in coastal counties.' }
+      ],
+      voteStats: [
+        { title:'Turnout', value:'70%', details:'Overall turnout among registered voters.' },
+        { title:'Urban Votes', value:'58%', details:'Strong turnout in metropolitan areas.' },
+        { title:'Rural Votes', value:'42%', details:'Significant engagement in county centers.' }
+      ],
+      news: [
+        { text:'Independent observers praise recent voter registration drive.', date:'Mar 10, 2026' },
+        { text:'Parliament approves a new transparency bill for campaign finance.', date:'Mar 8, 2026' }
+      ],
+      activists: [
+        { text:'Civic groups call for stronger anti-corruption oversight.', date:'Mar 5, 2026' },
+        { text:'Youth activists organize peaceful civic education forums.', date:'Mar 2, 2026' }
+      ]
+    };
+    document.getElementById('politics-totalVoters').textContent = politicsData.voters.toLocaleString();
+    document.getElementById('politics-totalVotes').textContent = politicsData.votes.toLocaleString();
+    document.getElementById('politics-totalParties').textContent = politicsData.parties;
+
+    const partiesEl = document.getElementById('parties');
+    const votesEl = document.getElementById('votes');
+    const newsEl = document.getElementById('news');
+    const activistsEl = document.getElementById('activists');
+
+    function renderPolitics() {
+      partiesEl.innerHTML = politicsData.partiesList.map(p => `<div class="card"><h4>${p.name}</h4><p>${p.rankings}</p><span class="date">${p.share}</span></div>`).join('');
+      votesEl.innerHTML = politicsData.voteStats.map(item => `<div class="card"><h4>${item.title}</h4><p>${item.value}</p><p class="date">${item.details}</p></div>`).join('');
+      newsEl.innerHTML = politicsData.news.map(item => `<div class="news-card"><p>${item.text}</p><div class="date">${item.date}</div></div>`).join('');
+      activistsEl.innerHTML = politicsData.activists.map(item => `<div class="news-card"><p>${item.text}</p><div class="date">${item.date}</div></div>`).join('');
+    }
+    renderPolitics();
+
+    document.querySelectorAll('.tab-btn').forEach(button => {
+      button.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+        button.classList.add('active');
+        document.getElementById(button.dataset.tab).classList.add('active');
+      });
+    });
+  </script>
+</body>
+</html>
